@@ -1,7 +1,7 @@
 /**
  * Root React component integrating Cognito Authenticator, mobile-first routing, and public /lab Draw Lab.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Authenticator } from '@aws-amplify/ui-react';
 import { isAmplifyConfigured } from './lib/amplifyConfig';
 import { DrawLabPage } from './pages/DrawLabPage';
@@ -14,13 +14,25 @@ function getInitialInviteFromUrl(): string {
 }
 
 function isLabPath(): boolean {
-  return window.location.pathname === '/lab';
+  return window.location.pathname === '/lab' || window.location.hash === '#/lab';
 }
 
 export function App() {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [showLab, setShowLab] = useState<boolean>(isLabPath);
   const [initialInvite] = useState<string>(getInitialInviteFromUrl);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setShowLab(isLabPath());
+    };
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
 
   function openLab() {
     window.history.pushState({}, '', '/lab');
