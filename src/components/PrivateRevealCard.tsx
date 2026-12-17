@@ -1,5 +1,5 @@
 /**
- * Private Secret Santa reveal card.
+ * Private Secret Santa reveal card with an accessible envelope-style reveal.
  * Fetches ONLY the signed-in caller's assigned giftee and that giftee's wishlist.
  */
 import { useState } from 'react';
@@ -63,23 +63,30 @@ export function PrivateRevealCard({ eventId, budgetAmount, currency }: PrivateRe
     <section className="card reveal-card">
       <div className="section-header">
         <h2>Your Secret Assignment</h2>
-        <span className="pill">Private to You</span>
+        <span className="pill">Only visible to you</span>
       </div>
 
       {!revealed ? (
-        <div className="envelope-box">
-          <p>Tap below when nobody is looking over your shoulder.</p>
+        <div className="envelope-stage">
+          <div className="envelope-shell" aria-hidden="true">
+            <div className="envelope-flap" />
+            <div className="envelope-seal">★</div>
+          </div>
+          <p className="muted small">
+            Make sure nobody is looking over your shoulder, then open your sealed assignment.
+          </p>
           <button
             type="button"
             className="primary-btn"
+            aria-expanded={false}
             disabled={loading}
             onClick={() => void handleReveal()}
           >
-            {loading ? 'Opening envelope...' : 'Reveal My Giftee'}
+            {loading ? 'Opening envelope...' : 'Open My Secret Envelope'}
           </button>
         </div>
       ) : (
-        <div className="revealed-panel">
+        <div className="revealed-letter" aria-live="polite">
           <p className="muted small">You are Secret Santa for:</p>
           <div className="giftee-name">{assignment?.receiverDisplayName ?? 'Participant'}</div>
 
@@ -87,6 +94,7 @@ export function PrivateRevealCard({ eventId, budgetAmount, currency }: PrivateRe
             <button
               type="button"
               className={assignment?.giftSent ? 'secondary-btn' : 'primary-btn'}
+              aria-pressed={Boolean(assignment?.giftSent)}
               onClick={() => void handleToggleGiftSent()}
             >
               {assignment?.giftSent ? 'Gift Marked as Sent' : 'Mark Gift Sent'}
@@ -94,11 +102,12 @@ export function PrivateRevealCard({ eventId, budgetAmount, currency }: PrivateRe
             <button
               type="button"
               className="ghost-btn"
+              aria-expanded={true}
               onClick={() => {
                 setRevealed(false);
               }}
             >
-              Hide
+              Seal Envelope
             </button>
           </div>
 
@@ -144,7 +153,11 @@ export function PrivateRevealCard({ eventId, budgetAmount, currency }: PrivateRe
         </div>
       )}
 
-      {error && <p className="feedback-err">{error}</p>}
+      {error && (
+        <p className="feedback-err" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
