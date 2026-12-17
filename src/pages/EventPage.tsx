@@ -15,8 +15,10 @@ import {
   type MemberSummaryView,
 } from '../api/client';
 import { ExclusionEditor } from '../components/ExclusionEditor';
+import { FairnessProofCard } from '../components/FairnessProofCard';
 import { NotificationBanner } from '../components/NotificationBanner';
 import { PrivateRevealCard } from '../components/PrivateRevealCard';
+import { SantaMessagesCard } from '../components/SantaMessagesCard';
 import { WishlistEditor } from '../components/WishlistEditor';
 
 interface EventPageProps {
@@ -187,12 +189,22 @@ export function EventPage({ eventId, userSub, onBack }: EventPageProps) {
         )}
       </section>
 
-      {event.status === 'DRAWN' && (
-        <PrivateRevealCard
-          eventId={event.id}
-          budgetAmount={event.budgetAmount}
-          currency={event.currency}
-        />
+      {(event.status === 'DRAWN' || event.status === 'COMPLETED') && (
+        <>
+          <PrivateRevealCard
+            eventId={event.id}
+            budgetAmount={event.budgetAmount}
+            currency={event.currency}
+          />
+          <SantaMessagesCard eventId={event.id} />
+          <FairnessProofCard
+            eventId={event.id}
+            status={event.status}
+            isOrganizer={isOrganizer}
+            commitmentHash={event.commitmentHash}
+            onCompleted={loadWorkspace}
+          />
+        </>
       )}
 
       <section className="card">
@@ -257,9 +269,48 @@ export function EventPage({ eventId, userSub, onBack }: EventPageProps) {
 
             {drawOutcome && !drawOutcome.ok && drawOutcome.infeasible && (
               <div className="infeasible-box">
-                <strong>Why can&apos;t we draw?</strong>
+                <strong>Why can&apos;t we draw? (Hall&apos;s Condition Violated)</strong>
                 <p>{drawOutcome.explanation}</p>
-                <p className="small muted">
+                <div className="two-col" style={{ marginTop: 8 }}>
+                  <div>
+                    <div className="small">
+                      <strong>
+                        Bottlenecked Givers ({String(drawOutcome.offendingGivers?.length ?? 0)})
+                      </strong>
+                    </div>
+                    <div className="chip-wrap">
+                      {(drawOutcome.offendingGivers ?? []).map((name, idx) =>
+                        name ? (
+                          <span key={`${name}-${String(idx)}`} className="badge badge-warn">
+                            {name}
+                          </span>
+                        ) : null,
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="small">
+                      <strong>
+                        Only Eligible Receivers ({String(drawOutcome.allowedReceivers?.length ?? 0)}
+                        )
+                      </strong>
+                    </div>
+                    <div className="chip-wrap">
+                      {(drawOutcome.allowedReceivers ?? []).length === 0 ? (
+                        <span className="muted small">None</span>
+                      ) : (
+                        (drawOutcome.allowedReceivers ?? []).map((name, idx) =>
+                          name ? (
+                            <span key={`${name}-${String(idx)}`} className="badge badge-ok">
+                              {name}
+                            </span>
+                          ) : null,
+                        )
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <p className="small muted" style={{ marginTop: 8 }}>
                   Remove at least one exclusion involving these participants and try again.
                 </p>
               </div>
