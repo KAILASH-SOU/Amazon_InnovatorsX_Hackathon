@@ -12,6 +12,7 @@ import type {
   MemberStore,
   MessageRecord,
   MessageStore,
+  RateLimiter,
   SantaThreadRole,
 } from '../ports';
 import type { StructuredLogger } from '../logger';
@@ -37,9 +38,16 @@ export class MessageService {
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
     private readonly logger: StructuredLogger,
+    private readonly rateLimiter?: RateLimiter,
   ) {}
 
   async sendMessage(callerSub: string, rawInput: unknown): Promise<PublicMessageView> {
+    if (this.rateLimiter) {
+      const allowed = await this.rateLimiter.checkAndConsume(`msg:${callerSub}`, 20, 60);
+      if (!allowed) {
+        throw new DomainError('RATE_LIMITED', 'Too many messages sent. Please wait a minute.');
+      }
+    }
     const parsed = sendSantaMessageInputSchema.safeParse(rawInput);
     if (!parsed.success) {
       throw new DomainError(
