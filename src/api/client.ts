@@ -6,6 +6,7 @@ import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
 
 export type EventItem = Schema['Event']['type'];
+export type NotificationItem = Schema['Notification']['type'];
 
 export interface WishlistItemDraft {
   title: string;
@@ -247,4 +248,34 @@ export async function markGiftSentCall(eventId: string, giftSent: boolean) {
     throw new Error(res.errors[0]?.message ?? 'Failed to update gift status.');
   }
   return res.data;
+}
+
+export async function leaveEventCall(eventId: string, deleteWishlist: boolean) {
+  const res = await getClient().mutations.leaveEvent({ eventId, deleteWishlist });
+  if (res.errors && res.errors.length > 0) {
+    throw new Error(res.errors[0]?.message ?? 'Failed to leave event.');
+  }
+  return res.data;
+}
+
+export async function listMyNotifications(): Promise<NotificationItem[]> {
+  const res = await getClient().models.Notification.list();
+  if (res.errors && res.errors.length > 0) {
+    throw new Error(res.errors[0]?.message ?? 'Failed to load notifications.');
+  }
+  return res.data.filter((n) => !n.read);
+}
+
+export async function markNotificationRead(
+  recipientSub: string,
+  notificationId: string,
+): Promise<void> {
+  const res = await getClient().models.Notification.update({
+    recipientSub,
+    notificationId,
+    read: true,
+  });
+  if (res.errors && res.errors.length > 0) {
+    throw new Error(res.errors[0]?.message ?? 'Failed to dismiss notification.');
+  }
 }
