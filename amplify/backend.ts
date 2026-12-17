@@ -115,13 +115,18 @@ function grantPolicy(
   );
 }
 
+const rateLimitCfnTable = backend.data.resources.cfnResources.amplifyDynamoDbTables['RateLimit'];
+if (rateLimitCfnTable) {
+  rateLimitCfnTable.timeToLiveAttribute = { enabled: true, attributeName: 'ttlEpoch' };
+}
+
 // Least-privilege IAM per Lambda:
-// 1. createEvent: PutItem on Event & Member
+// 1. createEvent: PutItem on Event & Member + RateLimit
 grantPolicy(
   backend.createEventFn,
   'CreateEventTables',
-  ['dynamodb:PutItem'],
-  [eventTable.tableArn, memberTable.tableArn],
+  ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+  [eventTable.tableArn, memberTable.tableArn, rateLimitTable.tableArn],
 );
 
 // 2. joinEvent: Query Event byInviteCode, Get/Put Member, Update Event.memberSubs, RateLimit
@@ -230,8 +235,14 @@ grantPolicy(
 grantPolicy(
   backend.sendSantaMessageFn,
   'SendSantaMessage',
-  ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'],
-  [eventTable.tableArn, memberTable.tableArn, assignmentTable.tableArn, messageTable.tableArn],
+  ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+  [
+    eventTable.tableArn,
+    memberTable.tableArn,
+    assignmentTable.tableArn,
+    messageTable.tableArn,
+    rateLimitTable.tableArn,
+  ],
 );
 grantPolicy(
   backend.getSantaThreadFn,
