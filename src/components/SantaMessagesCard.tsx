@@ -120,6 +120,7 @@ export function SantaMessagesCard({ eventId }: SantaMessagesCardProps) {
       <form onSubmit={(e) => void handleSend(e)} className="form-grid" style={{ marginTop: 10 }}>
         <input
           type="text"
+          aria-label="Anonymous message text"
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
