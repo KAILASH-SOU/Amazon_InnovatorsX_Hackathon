@@ -17,6 +17,8 @@ import type {
   AssignmentRecord,
   AssignmentStore,
   Clock,
+  CommitmentStore,
+  DrawCommitmentRecord,
   EventRecord,
   EventStore,
   ExclusionRuleRecord,
@@ -24,6 +26,8 @@ import type {
   IdGenerator,
   MemberRecord,
   MemberStore,
+  MessageRecord,
+  MessageStore,
   NotificationRecord,
   Notifier,
   RateLimiter,
@@ -39,6 +43,8 @@ export interface DynamoTableNames {
   readonly exclusionTable: string;
   readonly assignmentTable: string;
   readonly notificationTable?: string;
+  readonly messageTable?: string;
+  readonly commitmentTable?: string;
   readonly rateLimitTable?: string;
 }
 
@@ -205,8 +211,20 @@ export class DynamoDataStore
     readonly nextAssignments: readonly AssignmentRecord[];
     readonly deleteDropoutWishlist: boolean;
     readonly notifications: readonly NotificationRecord[];
+    readonly commitmentHash?: string;
     readonly updatedAt: string;
   }): Promise<void> {
+    const eventUpdateExpr = params.commitmentHash
+      ? 'SET memberSubs = :subs, commitmentHash = :hash, updatedAt = :now'
+      : 'SET memberSubs = :subs, updatedAt = :now';
+    const eventExprValues: Record<string, unknown> = {
+      ':subs': [...params.nextMemberSubs],
+      ':now': params.updatedAt,
+    };
+    if (params.commitmentHash) {
+      eventExprValues[':hash'] = params.commitmentHash;
+    }
+
     const transactItems: NonNullable<
       ConstructorParameters<typeof TransactWriteCommand>[0]['TransactItems']
     > = [
@@ -214,11 +232,8 @@ export class DynamoDataStore
         Update: {
           TableName: this.tables.eventTable,
           Key: { id: params.eventId },
-          UpdateExpression: 'SET memberSubs = :subs, updatedAt = :now',
-          ExpressionAttributeValues: {
-            ':subs': [...params.nextMemberSubs],
-            ':now': params.updatedAt,
-          },
+          UpdateExpression: eventUpdateExpr,
+          ExpressionAttributeValues: eventExprValues,
         },
       },
       {
@@ -471,6 +486,62 @@ export class DynamoDataStore
     );
   }
 
+  async markCompleted(eventId: string, updatedAt: string): Promise<void> {
+    await this.doc.send(
+      new UpdateCommand({
+        TableName: this.tables.eventTable,
+        Key: { id: eventId },
+        UpdateExpression: 'SET #status = :completed, updatedAt = :now',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: { ':completed': 'COMPLETED', ':now': updatedAt },
+      }),
+    );
+  }
+
+  async listMessagesByThread(threadKey: string): Promise<readonly MessageRecord[]> {
+    if (!this.tables.messageTable) return [];
+    const res = await this.doc.send(
+      new QueryCommand({
+        TableName: this.tables.messageTable,
+        KeyConditionExpression: 'threadKey = :tk',
+        ExpressionAttributeValues: { ':tk': threadKey },
+        ScanIndexForward: true,
+      }),
+    );
+    return (res.Items ?? []) as MessageRecord[];
+  }
+
+  async putMessage(message: MessageRecord): Promise<void> {
+    if (!this.tables.messageTable) return;
+    await this.doc.send(
+      new PutCommand({
+        TableName: this.tables.messageTable,
+        Item: { ...message, updatedAt: message.createdAt, __typename: 'Message' },
+      }),
+    );
+  }
+
+  async getCommitmentByEvent(eventId: string): Promise<DrawCommitmentRecord | null> {
+    if (!this.tables.commitmentTable) return null;
+    const res = await this.doc.send(
+      new GetCommand({
+        TableName: this.tables.commitmentTable,
+        Key: { eventId },
+      }),
+    );
+    return res.Item ? (res.Item as DrawCommitmentRecord) : null;
+  }
+
+  async putCommitment(record: DrawCommitmentRecord): Promise<void> {
+    if (!this.tables.commitmentTable) return;
+    await this.doc.send(
+      new PutCommand({
+        TableName: this.tables.commitmentTable,
+        Item: { ...record, createdAt: record.updatedAt, __typename: 'DrawCommitment' },
+      }),
+    );
+  }
+
   async checkAndConsume(key: string, maxRequests: number, windowSeconds: number): Promise<boolean> {
     if (!this.tables.rateLimitTable) {
       return true;
@@ -514,6 +585,8 @@ export interface DynamoPortBundle {
   readonly exclusionStore: ExclusionStore;
   readonly wishlistStore: WishlistStore;
   readonly assignmentStore: AssignmentStore;
+  readonly messageStore: MessageStore;
+  readonly commitmentStore: CommitmentStore;
   readonly notifier: Notifier;
   readonly rateLimiter: RateLimiter;
 }
@@ -537,6 +610,14 @@ export function createDynamoAdapters(
     assignmentStore: {
       getForGiver: (eventId, giverSub) => store.getForGiver(eventId, giverSub),
       listByEvent: (eventId) => store.listAssignmentsByEvent(eventId),
+    },
+    messageStore: {
+      listByThread: (threadKey) => store.listMessagesByThread(threadKey),
+      putMessage: (message) => store.putMessage(message),
+    },
+    commitmentStore: {
+      getByEvent: (eventId) => store.getCommitmentByEvent(eventId),
+      putCommitment: (record) => store.putCommitment(record),
     },
     notifier: store,
     rateLimiter: store,
