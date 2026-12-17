@@ -34,6 +34,10 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    document.title = showLab ? 'Draw Lab | Secret Santa, Sorted' : 'Secret Santa, Sorted';
+  }, [showLab]);
+
   function openLab() {
     window.history.pushState({}, '', '/lab');
     setShowLab(true);
@@ -47,13 +51,16 @@ export function App() {
   if (showLab) {
     return (
       <div className="app-shell">
+        <a href="#main-content" className="skip-link visually-hidden">
+          Skip to main content
+        </a>
         <header className="top-bar">
           <strong className="brand">Secret Santa, Sorted</strong>
           <button type="button" className="ghost-btn" onClick={exitLab}>
             Back to Sign In / App
           </button>
         </header>
-        <main>
+        <main id="main-content" tabIndex={-1}>
           <DrawLabPage onExitLab={exitLab} />
         </main>
       </div>
@@ -62,7 +69,7 @@ export function App() {
 
   if (!isAmplifyConfigured) {
     return (
-      <main className="app-shell">
+      <main id="main-content" className="app-shell" tabIndex={-1}>
         <section className="card">
           <h1>Secret Santa, Sorted</h1>
           <p>
@@ -86,22 +93,25 @@ export function App() {
         const userSub = user?.userId ?? '';
         return (
           <div className="app-shell">
+            <a href="#main-content" className="skip-link visually-hidden">
+              Skip to main content
+            </a>
             <header className="top-bar">
               <div>
                 <strong className="brand">Secret Santa, Sorted</strong>
                 <div className="small muted">{user?.signInDetails?.loginId ?? ''}</div>
               </div>
-              <div className="row-actions">
+              <nav aria-label="Primary" className="row-actions">
                 <button type="button" className="ghost-btn" onClick={openLab}>
                   Draw Lab
                 </button>
                 <button type="button" className="ghost-btn" onClick={signOut}>
                   Sign out
                 </button>
-              </div>
+              </nav>
             </header>
 
-            <main>
+            <main id="main-content" tabIndex={-1}>
               {selectedEventId ? (
                 <EventPage
                   eventId={selectedEventId}
