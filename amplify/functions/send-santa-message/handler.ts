@@ -23,6 +23,7 @@ export const handler: Handler = async (event) => {
       runtime.ids,
       runtime.clock,
       runtime.logger,
+      runtime.ports.rateLimiter,
     );
     const message = await service.sendMessage(callerSub, event.arguments);
     return {
