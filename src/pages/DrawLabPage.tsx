@@ -218,6 +218,7 @@ export function DrawLabPage({ onExitLab }: DrawLabPageProps) {
         <div className="two-col" style={{ marginTop: 10 }}>
           <input
             type="text"
+            aria-label="New sandbox participant name"
             value={newName}
             onChange={(e) => {
               setNewName(e.target.value);
