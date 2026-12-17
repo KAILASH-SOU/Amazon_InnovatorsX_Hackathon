@@ -74,6 +74,25 @@ export interface NotificationRecord {
   readonly createdAt: string;
 }
 
+export type SantaThreadRole = 'SANTA' | 'GIFTEE';
+
+export interface MessageRecord {
+  readonly threadKey: string;
+  readonly messageId: string;
+  readonly eventId: string;
+  readonly senderRole: SantaThreadRole;
+  readonly body: string;
+  readonly createdAt: string;
+}
+
+export interface DrawCommitmentRecord {
+  readonly eventId: string;
+  readonly commitmentHash: string;
+  readonly salt: string;
+  readonly canonicalJson: string;
+  readonly updatedAt: string;
+}
+
 export interface EventStore {
   getById(eventId: string): Promise<EventRecord | null>;
   getByInviteCode(inviteCode: string): Promise<EventRecord | null>;
@@ -92,8 +111,20 @@ export interface EventStore {
     readonly nextAssignments: readonly AssignmentRecord[];
     readonly deleteDropoutWishlist: boolean;
     readonly notifications: readonly NotificationRecord[];
+    readonly commitmentHash?: string;
     readonly updatedAt: string;
   }): Promise<void>;
+  markCompleted(eventId: string, updatedAt: string): Promise<void>;
+}
+
+export interface MessageStore {
+  listByThread(threadKey: string): Promise<readonly MessageRecord[]>;
+  putMessage(message: MessageRecord): Promise<void>;
+}
+
+export interface CommitmentStore {
+  getByEvent(eventId: string): Promise<DrawCommitmentRecord | null>;
+  putCommitment(record: DrawCommitmentRecord): Promise<void>;
 }
 
 export interface MemberStore {
