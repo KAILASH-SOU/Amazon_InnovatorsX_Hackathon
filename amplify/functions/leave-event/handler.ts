@@ -26,6 +26,7 @@ export const handler: Handler = async (event) => {
       runtime.ids,
       runtime.clock,
       runtime.logger,
+      runtime.ports.commitmentStore,
     );
     const res = await service.leaveEvent(callerSub, event.arguments);
     return {
