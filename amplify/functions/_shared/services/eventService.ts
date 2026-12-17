@@ -17,6 +17,7 @@ import type {
   MemberRecord,
   MemberStatus,
   MemberStore,
+  RateLimiter,
 } from '../ports';
 import type { StructuredLogger } from '../logger';
 
@@ -41,9 +42,16 @@ export class EventService {
     private readonly clock: Clock,
     private readonly logger: StructuredLogger,
     private readonly inviteTtlHours: number = DEFAULT_INVITE_TTL_HOURS,
+    private readonly rateLimiter?: RateLimiter,
   ) {}
 
   async createEvent(callerSub: string, rawInput: unknown): Promise<CreateEventResult> {
+    if (this.rateLimiter) {
+      const allowed = await this.rateLimiter.checkAndConsume(`create:${callerSub}`, 5, 60);
+      if (!allowed) {
+        throw new DomainError('RATE_LIMITED', 'Too many events created. Please wait a minute.');
+      }
+    }
     const parsed = createEventInputSchema.safeParse(rawInput);
     if (!parsed.success) {
       throw new DomainError(
