@@ -16,12 +16,9 @@ export default tseslint.config(
         ...globals.node,
       },
       parserOptions: {
-        project: [
-          './tsconfig.app.json',
-          './tsconfig.node.json',
-          './tsconfig.test.json',
-          './amplify/tsconfig.json',
-        ],
+        projectService: {
+          allowDefaultProject: ['eslint.config.js'],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
