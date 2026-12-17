@@ -13,6 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "sandbox": "ampx sandbox",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "seed:demo:dry": "tsx scripts/seed-demo.ts --dry-run",
     "prepare": "husky"
   },
   "dependencies": {
