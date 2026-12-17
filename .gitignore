@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build & test outputs
+dist/
+coverage/
+.vite/
+
+# Amplify Gen 2 generated outputs & local sandbox state
+.amplify/
+amplify_outputs.json
+amplify_outputs*.json
+amplifyconfiguration.json
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# OS & editor files
+.DS_Store
+.vscode/
+.idea/
+*.log
