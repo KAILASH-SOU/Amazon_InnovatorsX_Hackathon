@@ -11,6 +11,7 @@ import { getEventMembersFn } from '../functions/get-event-members/resource';
 import { getGifteeWishlistFn } from '../functions/get-giftee-wishlist/resource';
 import { getMyAssignmentFn } from '../functions/get-my-assignment/resource';
 import { joinEventFn } from '../functions/join-event/resource';
+import { leaveEventFn } from '../functions/leave-event/resource';
 import { listExclusionsFn } from '../functions/list-exclusions/resource';
 import { markGiftSentFn } from '../functions/mark-gift-sent/resource';
 import { removeExclusionFn } from '../functions/remove-exclusion/resource';
@@ -216,6 +217,18 @@ const schema = a.schema({
     errorMessage: a.string(),
   }),
 
+  LeaveEventResponse: a.customType({
+    ok: a.boolean().required(),
+    left: a.boolean(),
+    repaired: a.boolean(),
+    infeasible: a.boolean(),
+    privacyLevel: a.string(),
+    changedCount: a.integer(),
+    explanation: a.string(),
+    errorCode: a.string(),
+    errorMessage: a.string(),
+  }),
+
   createEvent: a
     .mutation()
     .arguments({
@@ -316,6 +329,16 @@ const schema = a.schema({
     .returns(a.ref('MarkGiftSentResponse'))
     .authorization((allow) => [allow.authenticated()])
     .handler(a.handler.function(markGiftSentFn)),
+
+  leaveEvent: a
+    .mutation()
+    .arguments({
+      eventId: a.string().required(),
+      deleteWishlist: a.boolean(),
+    })
+    .returns(a.ref('LeaveEventResponse'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(leaveEventFn)),
 });
 
 export type Schema = ClientSchema<typeof schema>;
