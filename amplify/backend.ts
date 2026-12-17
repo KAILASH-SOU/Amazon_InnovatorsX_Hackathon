@@ -13,6 +13,7 @@ import { getEventMembersFn } from './functions/get-event-members/resource';
 import { getGifteeWishlistFn } from './functions/get-giftee-wishlist/resource';
 import { getMyAssignmentFn } from './functions/get-my-assignment/resource';
 import { joinEventFn } from './functions/join-event/resource';
+import { leaveEventFn } from './functions/leave-event/resource';
 import { listExclusionsFn } from './functions/list-exclusions/resource';
 import { markGiftSentFn } from './functions/mark-gift-sent/resource';
 import { removeExclusionFn } from './functions/remove-exclusion/resource';
@@ -30,6 +31,7 @@ const backend = defineBackend({
   getMyAssignmentFn,
   getGifteeWishlistFn,
   markGiftSentFn,
+  leaveEventFn,
 });
 
 const tables = backend.data.resources.tables;
@@ -74,6 +76,7 @@ const allFunctions = [
   backend.getMyAssignmentFn,
   backend.getGifteeWishlistFn,
   backend.markGiftSentFn,
+  backend.leaveEventFn,
 ];
 
 for (const fn of allFunctions) {
@@ -183,4 +186,25 @@ grantPolicy(
   'MarkOwnGiftSent',
   ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
   [eventTable.tableArn, memberTable.tableArn],
+);
+
+// 9. leaveEvent: Atomic dropout repair + optional wishlist deletion + neutral notifications
+grantPolicy(
+  backend.leaveEventFn,
+  'LeaveAndRepairEvent',
+  [
+    'dynamodb:GetItem',
+    'dynamodb:Query',
+    'dynamodb:UpdateItem',
+    'dynamodb:PutItem',
+    'dynamodb:DeleteItem',
+  ],
+  [
+    eventTable.tableArn,
+    memberTable.tableArn,
+    exclusionTable.tableArn,
+    assignmentTable.tableArn,
+    wishlistTable.tableArn,
+    notificationTable.tableArn,
+  ],
 );
