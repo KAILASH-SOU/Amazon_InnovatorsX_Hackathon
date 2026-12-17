@@ -25,6 +25,9 @@ export const handler: Handler = async (event) => {
       new CryptoRandomSource(),
       runtime.clock,
       runtime.logger,
+      undefined,
+      runtime.ports.commitmentStore,
+      runtime.ids,
     );
     const result = await service.drawEvent(callerSub, event.arguments);
     if (!result.ok) {
@@ -41,6 +44,7 @@ export const handler: Handler = async (event) => {
       infeasible: false,
       drawnCount: result.drawnCount,
       mutualPairsAvoided: result.mutualPairsAvoided,
+      commitmentHash: result.commitmentHash,
     };
   } catch (err) {
     return formatErrorResponse(err, runtime.logger, 'drawEvent');
