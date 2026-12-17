@@ -14,6 +14,7 @@ import type {
   AssignmentRecord,
   AssignmentStore,
   Clock,
+  CommitmentStore,
   EventStore,
   ExclusionStore,
   IdGenerator,
@@ -21,6 +22,7 @@ import type {
   NotificationRecord,
 } from '../ports';
 import type { StructuredLogger } from '../logger';
+import { buildDrawCommitment } from './commitmentService';
 
 export const NEUTRAL_REPAIR_NOTICE = 'Your assignment was updated.';
 export const NEUTRAL_INFEASIBLE_ORGANIZER_NOTICE =
@@ -46,6 +48,7 @@ export class RepairService {
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
     private readonly logger: StructuredLogger,
+    private readonly commitments?: CommitmentStore,
   ) {}
 
   async leaveEvent(callerSub: string, rawInput: unknown): Promise<LeaveEventResult> {
@@ -189,6 +192,25 @@ export class RepairService {
       }),
     );
 
+    const fullRepairedAssignments: AssignmentRecord[] = Array.from(
+      repairResult.value.assignments.entries(),
+    ).map(([giverSub, receiverSub]) => ({
+      eventId,
+      giverSub,
+      receiverSub,
+      updatedAt: nowIso,
+    }));
+
+    const commitment = this.commitments
+      ? buildDrawCommitment(
+          eventId,
+          fullRepairedAssignments,
+          displayNameBySub,
+          this.ids.newSalt(),
+          nowIso,
+        )
+      : undefined;
+
     await this.events.commitRepair({
       eventId,
       dropoutSub: callerSub,
@@ -196,8 +218,13 @@ export class RepairService {
       nextAssignments,
       deleteDropoutWishlist: deleteWishlist,
       notifications,
+      commitmentHash: commitment?.commitmentHash,
       updatedAt: nowIso,
     });
+
+    if (commitment && this.commitments) {
+      await this.commitments.putCommitment(commitment);
+    }
 
     this.logger.info('event.left_repaired', {
       eventId,
