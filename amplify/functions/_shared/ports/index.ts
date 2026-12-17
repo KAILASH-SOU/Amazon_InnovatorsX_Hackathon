@@ -88,6 +88,7 @@ export interface EventStore {
   commitRepair(params: {
     readonly eventId: string;
     readonly dropoutSub: string;
+    readonly nextMemberSubs: readonly string[];
     readonly nextAssignments: readonly AssignmentRecord[];
     readonly deleteDropoutWishlist: boolean;
     readonly notifications: readonly NotificationRecord[];
