@@ -98,6 +98,7 @@ export class InMemoryDatabase
   async commitRepair(params: {
     readonly eventId: string;
     readonly dropoutSub: string;
+    readonly nextMemberSubs: readonly string[];
     readonly nextAssignments: readonly AssignmentRecord[];
     readonly deleteDropoutWishlist: boolean;
     readonly notifications: readonly NotificationRecord[];
@@ -107,6 +108,14 @@ export class InMemoryDatabase
     const existingMember = this.members.get(memberKey);
     if (!existingMember || existingMember.status !== 'ACTIVE') {
       throw new DomainError('CONFLICT', 'Member is not active in this event.');
+    }
+    const event = this.events.get(params.eventId);
+    if (event) {
+      this.events.set(params.eventId, {
+        ...event,
+        memberSubs: [...params.nextMemberSubs],
+        updatedAt: params.updatedAt,
+      });
     }
     this.members.set(memberKey, {
       ...existingMember,
