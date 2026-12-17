@@ -3,11 +3,13 @@
 This file records defaults chosen where hackathon parameters were open or unspecified, so all architectural and operational trade-offs remain transparent.
 
 ## Hackathon & Timeline Assumptions
+
 - **Judging emphasis**: Correctness of bipartite matching & dropout repair, zero-leak privacy model, end-to-end deployed mobile UX, and clean documented architecture.
 - **Total time budget**: Assumed 24-hour hackathon build window with a feature freeze at T-2 hours (or 15% remaining).
 - **AWS Region**: Uses the user's configured AWS CLI / Amplify Console default region (typically `us-east-1`).
 
 ## Product & Technical Assumptions
+
 - **Group size cap (50 participants)**: Capping active members per event at 50 keeps initial draw (`OPEN -> DRAWN` + all `Assignment` writes) and dropout repair inside a single DynamoDB `TransactWriteItems` call (AWS limit: 100 items).
 - **Symmetric exclusion rules by default**: Excluding `(A, B)` forbids both `A -> B` and `B -> A`. Directed rules remain supported by the engine's `Constraint` interface without core changes.
 - **Single-draw immutability**: An event transitions `OPEN -> DRAWN` once. Re-rolling assignments is disallowed to prevent gaming the draw; only dropout repair updates affected edges.
