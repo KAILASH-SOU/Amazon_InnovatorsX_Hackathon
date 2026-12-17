@@ -10,11 +10,14 @@ import { drawEventFn } from '../functions/draw-event/resource';
 import { getEventMembersFn } from '../functions/get-event-members/resource';
 import { getGifteeWishlistFn } from '../functions/get-giftee-wishlist/resource';
 import { getMyAssignmentFn } from '../functions/get-my-assignment/resource';
+import { getSantaThreadFn } from '../functions/get-santa-thread/resource';
 import { joinEventFn } from '../functions/join-event/resource';
 import { leaveEventFn } from '../functions/leave-event/resource';
 import { listExclusionsFn } from '../functions/list-exclusions/resource';
 import { markGiftSentFn } from '../functions/mark-gift-sent/resource';
 import { removeExclusionFn } from '../functions/remove-exclusion/resource';
+import { revealCommitmentFn } from '../functions/reveal-commitment/resource';
+import { sendSantaMessageFn } from '../functions/send-santa-message/resource';
 
 const schema = a.schema({
   EventStatus: a.enum(['OPEN', 'DRAWN', 'COMPLETED']),
@@ -117,6 +120,30 @@ const schema = a.schema({
     .disableOperations(['queries', 'mutations', 'subscriptions'])
     .authorization((allow) => [allow.group('INTERNAL_LAMBDA_ONLY')]),
 
+  Message: a
+    .model({
+      threadKey: a.string().required(),
+      messageId: a.id().required(),
+      eventId: a.id().required(),
+      senderRole: a.enum(['SANTA', 'GIFTEE']),
+      body: a.string().required(),
+      createdAt: a.string().required(),
+    })
+    .identifier(['threadKey', 'messageId'])
+    .disableOperations(['queries', 'mutations', 'subscriptions'])
+    .authorization((allow) => [allow.group('INTERNAL_LAMBDA_ONLY')]),
+
+  DrawCommitment: a
+    .model({
+      eventId: a.id().required(),
+      commitmentHash: a.string().required(),
+      salt: a.string().required(),
+      canonicalJson: a.string().required(),
+    })
+    .identifier(['eventId'])
+    .disableOperations(['queries', 'mutations', 'subscriptions'])
+    .authorization((allow) => [allow.group('INTERNAL_LAMBDA_ONLY')]),
+
   CreateEventResponse: a.customType({
     ok: a.boolean().required(),
     eventId: a.string(),
@@ -176,6 +203,7 @@ const schema = a.schema({
     infeasible: a.boolean(),
     drawnCount: a.integer(),
     mutualPairsAvoided: a.boolean(),
+    commitmentHash: a.string(),
     explanation: a.string(),
     offendingGivers: a.string().array(),
     allowedReceivers: a.string().array(),
@@ -225,6 +253,37 @@ const schema = a.schema({
     privacyLevel: a.string(),
     changedCount: a.integer(),
     explanation: a.string(),
+    errorCode: a.string(),
+    errorMessage: a.string(),
+  }),
+
+  SantaMessageItem: a.customType({
+    messageId: a.string().required(),
+    senderRole: a.string().required(),
+    body: a.string().required(),
+    createdAt: a.string().required(),
+  }),
+
+  SendSantaMessageResponse: a.customType({
+    ok: a.boolean().required(),
+    message: a.ref('SantaMessageItem'),
+    errorCode: a.string(),
+    errorMessage: a.string(),
+  }),
+
+  GetSantaThreadResponse: a.customType({
+    ok: a.boolean().required(),
+    counterpartLabel: a.string(),
+    messages: a.ref('SantaMessageItem').array(),
+    errorCode: a.string(),
+    errorMessage: a.string(),
+  }),
+
+  RevealCommitmentResponse: a.customType({
+    ok: a.boolean().required(),
+    commitmentHash: a.string(),
+    salt: a.string(),
+    canonicalJson: a.string(),
     errorCode: a.string(),
     errorMessage: a.string(),
   }),
@@ -339,6 +398,36 @@ const schema = a.schema({
     .returns(a.ref('LeaveEventResponse'))
     .authorization((allow) => [allow.authenticated()])
     .handler(a.handler.function(leaveEventFn)),
+
+  sendSantaMessage: a
+    .mutation()
+    .arguments({
+      eventId: a.string().required(),
+      role: a.string().required(),
+      body: a.string().required(),
+    })
+    .returns(a.ref('SendSantaMessageResponse'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(sendSantaMessageFn)),
+
+  getSantaThread: a
+    .query()
+    .arguments({
+      eventId: a.string().required(),
+      role: a.string().required(),
+    })
+    .returns(a.ref('GetSantaThreadResponse'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(getSantaThreadFn)),
+
+  revealCommitment: a
+    .mutation()
+    .arguments({
+      eventId: a.string().required(),
+    })
+    .returns(a.ref('RevealCommitmentResponse'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(revealCommitmentFn)),
 });
 
 export type Schema = ClientSchema<typeof schema>;
