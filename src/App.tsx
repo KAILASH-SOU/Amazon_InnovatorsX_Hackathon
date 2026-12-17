@@ -1,9 +1,10 @@
 /**
- * Root React component integrating Cognito Authenticator and mobile-first vertical slice routing.
+ * Root React component integrating Cognito Authenticator, mobile-first routing, and public /lab Draw Lab.
  */
 import { useState } from 'react';
 import { Authenticator } from '@aws-amplify/ui-react';
 import { isAmplifyConfigured } from './lib/amplifyConfig';
+import { DrawLabPage } from './pages/DrawLabPage';
 import { EventPage } from './pages/EventPage';
 import { HomePage } from './pages/HomePage';
 
@@ -12,9 +13,40 @@ function getInitialInviteFromUrl(): string {
   return (params.get('invite') ?? '').toUpperCase();
 }
 
+function isLabPath(): boolean {
+  return window.location.pathname === '/lab';
+}
+
 export function App() {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [showLab, setShowLab] = useState<boolean>(isLabPath);
   const [initialInvite] = useState<string>(getInitialInviteFromUrl);
+
+  function openLab() {
+    window.history.pushState({}, '', '/lab');
+    setShowLab(true);
+  }
+
+  function exitLab() {
+    window.history.pushState({}, '', '/');
+    setShowLab(false);
+  }
+
+  if (showLab) {
+    return (
+      <div className="app-shell">
+        <header className="top-bar">
+          <strong className="brand">Secret Santa, Sorted</strong>
+          <button type="button" className="ghost-btn" onClick={exitLab}>
+            Back to Sign In / App
+          </button>
+        </header>
+        <main>
+          <DrawLabPage onExitLab={exitLab} />
+        </main>
+      </div>
+    );
+  }
 
   if (!isAmplifyConfigured) {
     return (
@@ -28,6 +60,9 @@ export function App() {
             Run <code>npx ampx sandbox</code> locally or connect this repository in the AWS Amplify
             Console to activate Cognito and AppSync.
           </p>
+          <button type="button" className="primary-btn" onClick={openLab}>
+            Open Public Draw Lab (/lab)
+          </button>
         </section>
       </main>
     );
@@ -44,9 +79,14 @@ export function App() {
                 <strong className="brand">Secret Santa, Sorted</strong>
                 <div className="small muted">{user?.signInDetails?.loginId ?? ''}</div>
               </div>
-              <button type="button" className="ghost-btn" onClick={signOut}>
-                Sign out
-              </button>
+              <div className="row-actions">
+                <button type="button" className="ghost-btn" onClick={openLab}>
+                  Draw Lab
+                </button>
+                <button type="button" className="ghost-btn" onClick={signOut}>
+                  Sign out
+                </button>
+              </div>
             </header>
 
             <main>
