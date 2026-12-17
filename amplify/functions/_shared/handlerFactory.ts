@@ -33,6 +33,8 @@ export function getHandlerRuntime(): HandlerRuntime {
       exclusionTable: requireEnv('EXCLUSION_TABLE_NAME'),
       assignmentTable: requireEnv('ASSIGNMENT_TABLE_NAME'),
       notificationTable: process.env.NOTIFICATION_TABLE_NAME,
+      messageTable: process.env.MESSAGE_TABLE_NAME,
+      commitmentTable: process.env.COMMITMENT_TABLE_NAME,
       rateLimitTable: process.env.RATE_LIMIT_TABLE_NAME,
     },
     ids,
