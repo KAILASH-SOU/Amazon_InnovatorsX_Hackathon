@@ -266,6 +266,28 @@ export async function listMyNotifications(): Promise<NotificationItem[]> {
   return res.data.filter((n) => !n.read);
 }
 
+export interface SantaMessageView {
+  messageId: string;
+  senderRole: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SantaThreadView {
+  ok: boolean;
+  counterpartLabel?: string | null;
+  messages: SantaMessageView[];
+  errorMessage?: string | null;
+}
+
+export interface CommitmentRevealView {
+  ok: boolean;
+  commitmentHash?: string | null;
+  salt?: string | null;
+  canonicalJson?: string | null;
+  errorMessage?: string | null;
+}
+
 export async function markNotificationRead(
   recipientSub: string,
   notificationId: string,
@@ -278,4 +300,46 @@ export async function markNotificationRead(
   if (res.errors && res.errors.length > 0) {
     throw new Error(res.errors[0]?.message ?? 'Failed to dismiss notification.');
   }
+}
+
+export async function getSantaThreadCall(
+  eventId: string,
+  role: 'SANTA' | 'GIFTEE',
+): Promise<SantaThreadView> {
+  const res = await getClient().queries.getSantaThread({ eventId, role });
+  if (res.errors && res.errors.length > 0) {
+    throw new Error(res.errors[0]?.message ?? 'Failed to load messages.');
+  }
+  const items: SantaMessageView[] = [];
+  for (const m of res.data?.messages ?? []) {
+    if (m) items.push(m);
+  }
+  return {
+    ok: res.data?.ok ?? false,
+    counterpartLabel: res.data?.counterpartLabel,
+    messages: items,
+    errorMessage: res.data?.errorMessage,
+  };
+}
+
+export async function sendSantaMessageCall(
+  eventId: string,
+  role: 'SANTA' | 'GIFTEE',
+  body: string,
+) {
+  const res = await getClient().mutations.sendSantaMessage({ eventId, role, body });
+  if (res.errors && res.errors.length > 0) {
+    throw new Error(res.errors[0]?.message ?? 'Failed to send message.');
+  }
+  return res.data;
+}
+
+export async function revealCommitmentCall(
+  eventId: string,
+): Promise<CommitmentRevealView | null | undefined> {
+  const res = await getClient().mutations.revealCommitment({ eventId });
+  if (res.errors && res.errors.length > 0) {
+    throw new Error(res.errors[0]?.message ?? 'Failed to reveal fairness proof.');
+  }
+  return res.data;
 }
