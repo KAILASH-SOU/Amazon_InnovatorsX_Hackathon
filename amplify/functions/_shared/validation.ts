@@ -72,6 +72,19 @@ export const leaveEventInputSchema = z.object({
   deleteWishlist: z.boolean().default(true),
 });
 
+export const santaRoleSchema = z.enum(['SANTA', 'GIFTEE']);
+
+export const sendSantaMessageInputSchema = z.object({
+  eventId: z.string().trim().min(1).max(128),
+  role: santaRoleSchema,
+  body: z.string().trim().min(1, 'Message cannot be empty').max(500),
+});
+
+export const getSantaThreadInputSchema = z.object({
+  eventId: z.string().trim().min(1).max(128),
+  role: santaRoleSchema,
+});
+
 export function sanitizeWishlistUrl(raw?: string | null): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
