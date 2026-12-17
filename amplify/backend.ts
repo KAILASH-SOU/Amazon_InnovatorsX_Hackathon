@@ -12,11 +12,14 @@ import { drawEventFn } from './functions/draw-event/resource';
 import { getEventMembersFn } from './functions/get-event-members/resource';
 import { getGifteeWishlistFn } from './functions/get-giftee-wishlist/resource';
 import { getMyAssignmentFn } from './functions/get-my-assignment/resource';
+import { getSantaThreadFn } from './functions/get-santa-thread/resource';
 import { joinEventFn } from './functions/join-event/resource';
 import { leaveEventFn } from './functions/leave-event/resource';
 import { listExclusionsFn } from './functions/list-exclusions/resource';
 import { markGiftSentFn } from './functions/mark-gift-sent/resource';
 import { removeExclusionFn } from './functions/remove-exclusion/resource';
+import { revealCommitmentFn } from './functions/reveal-commitment/resource';
+import { sendSantaMessageFn } from './functions/send-santa-message/resource';
 
 const backend = defineBackend({
   auth,
@@ -32,6 +35,9 @@ const backend = defineBackend({
   getGifteeWishlistFn,
   markGiftSentFn,
   leaveEventFn,
+  sendSantaMessageFn,
+  getSantaThreadFn,
+  revealCommitmentFn,
 });
 
 const tables = backend.data.resources.tables;
@@ -41,6 +47,8 @@ const wishlistTable = tables['Wishlist'];
 const exclusionTable = tables['ExclusionRule'];
 const assignmentTable = tables['Assignment'];
 const notificationTable = tables['Notification'];
+const messageTable = tables['Message'];
+const commitmentTable = tables['DrawCommitment'];
 const rateLimitTable = tables['RateLimit'];
 
 if (
@@ -50,6 +58,8 @@ if (
   !exclusionTable ||
   !assignmentTable ||
   !notificationTable ||
+  !messageTable ||
+  !commitmentTable ||
   !rateLimitTable
 ) {
   throw new Error('Missing expected DynamoDB table resource from Amplify Data.');
@@ -62,6 +72,8 @@ const tableEnv: Record<string, string> = {
   EXCLUSION_TABLE_NAME: exclusionTable.tableName,
   ASSIGNMENT_TABLE_NAME: assignmentTable.tableName,
   NOTIFICATION_TABLE_NAME: notificationTable.tableName,
+  MESSAGE_TABLE_NAME: messageTable.tableName,
+  COMMITMENT_TABLE_NAME: commitmentTable.tableName,
   RATE_LIMIT_TABLE_NAME: rateLimitTable.tableName,
 };
 
@@ -77,6 +89,9 @@ const allFunctions = [
   backend.getGifteeWishlistFn,
   backend.markGiftSentFn,
   backend.leaveEventFn,
+  backend.sendSantaMessageFn,
+  backend.getSantaThreadFn,
+  backend.revealCommitmentFn,
 ];
 
 for (const fn of allFunctions) {
@@ -150,7 +165,7 @@ grantPolicy(
   [eventTable.tableArn, exclusionTable.tableArn],
 );
 
-// 5. drawEvent: Conditional Event update + atomic Assignment puts
+// 5. drawEvent: Conditional Event update + atomic Assignment puts + Commitment put
 grantPolicy(
   backend.drawEventFn,
   'DrawEventAtomic',
@@ -160,6 +175,7 @@ grantPolicy(
     memberTable.tableArn,
     exclusionTable.tableArn,
     assignmentTable.tableArn,
+    commitmentTable.tableArn,
     rateLimitTable.tableArn,
   ],
 );
@@ -206,5 +222,28 @@ grantPolicy(
     assignmentTable.tableArn,
     wishlistTable.tableArn,
     notificationTable.tableArn,
+    commitmentTable.tableArn,
   ],
+);
+
+// 10. Anonymous Santa <-> Giftee Q&A
+grantPolicy(
+  backend.sendSantaMessageFn,
+  'SendSantaMessage',
+  ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'],
+  [eventTable.tableArn, memberTable.tableArn, assignmentTable.tableArn, messageTable.tableArn],
+);
+grantPolicy(
+  backend.getSantaThreadFn,
+  'ReadSantaThread',
+  ['dynamodb:GetItem', 'dynamodb:Query'],
+  [eventTable.tableArn, memberTable.tableArn, assignmentTable.tableArn, messageTable.tableArn],
+);
+
+// 11. Commit-and-reveal verification
+grantPolicy(
+  backend.revealCommitmentFn,
+  'RevealCommitment',
+  ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
+  [eventTable.tableArn, memberTable.tableArn, commitmentTable.tableArn],
 );
