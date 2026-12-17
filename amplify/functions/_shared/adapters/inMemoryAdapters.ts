@@ -7,12 +7,16 @@ import type {
   AssignmentRecord,
   AssignmentStore,
   Clock,
+  CommitmentStore,
+  DrawCommitmentRecord,
   EventRecord,
   EventStore,
   ExclusionRuleRecord,
   ExclusionStore,
   MemberRecord,
   MemberStore,
+  MessageRecord,
+  MessageStore,
   NotificationRecord,
   Notifier,
   RateLimiter,
@@ -29,6 +33,8 @@ export class InMemoryDatabase
   readonly wishlists = new Map<string, WishlistRecord>();
   readonly assignments = new Map<string, AssignmentRecord>();
   readonly notifications: NotificationRecord[] = [];
+  readonly messages = new Map<string, MessageRecord[]>();
+  readonly commitments = new Map<string, DrawCommitmentRecord>();
   private readonly rateBuckets = new Map<string, { windowStartMs: number; count: number }>();
 
   constructor(private readonly clock: Clock = { now: () => new Date() }) {}
@@ -102,6 +108,7 @@ export class InMemoryDatabase
     readonly nextAssignments: readonly AssignmentRecord[];
     readonly deleteDropoutWishlist: boolean;
     readonly notifications: readonly NotificationRecord[];
+    readonly commitmentHash?: string;
     readonly updatedAt: string;
   }): Promise<void> {
     const memberKey = pairKey(params.eventId, params.dropoutSub);
@@ -114,6 +121,7 @@ export class InMemoryDatabase
       this.events.set(params.eventId, {
         ...event,
         memberSubs: [...params.nextMemberSubs],
+        commitmentHash: params.commitmentHash ?? event.commitmentHash,
         updatedAt: params.updatedAt,
       });
     }
@@ -132,6 +140,15 @@ export class InMemoryDatabase
     for (const notice of params.notifications) {
       this.notifications.push(notice);
     }
+    return Promise.resolve();
+  }
+
+  async markCompleted(eventId: string, updatedAt: string): Promise<void> {
+    const event = this.events.get(eventId);
+    if (!event) {
+      throw new DomainError('NOT_FOUND', 'Event not found.');
+    }
+    this.events.set(eventId, { ...event, status: 'COMPLETED', updatedAt });
     return Promise.resolve();
   }
 
@@ -231,6 +248,8 @@ export interface InMemoryPortBundle {
   readonly exclusionStore: ExclusionStore;
   readonly wishlistStore: WishlistStore;
   readonly assignmentStore: AssignmentStore;
+  readonly messageStore: MessageStore;
+  readonly commitmentStore: CommitmentStore;
   readonly notifier: Notifier;
   readonly rateLimiter: RateLimiter;
 }
@@ -261,6 +280,21 @@ export function createInMemoryAdapters(clock?: Clock): InMemoryPortBundle {
           if (a.eventId === eventId) rows.push(a);
         }
         return Promise.resolve(rows);
+      },
+    },
+    messageStore: {
+      listByThread: (threadKey) => Promise.resolve([...(db.messages.get(threadKey) ?? [])]),
+      putMessage: (msg) => {
+        const existing = db.messages.get(msg.threadKey) ?? [];
+        db.messages.set(msg.threadKey, [...existing, msg]);
+        return Promise.resolve();
+      },
+    },
+    commitmentStore: {
+      getByEvent: (eventId) => Promise.resolve(db.commitments.get(eventId) ?? null),
+      putCommitment: (record) => {
+        db.commitments.set(record.eventId, record);
+        return Promise.resolve();
       },
     },
     notifier: db,
