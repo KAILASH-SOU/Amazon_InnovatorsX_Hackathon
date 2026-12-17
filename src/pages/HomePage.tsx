@@ -3,6 +3,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { createEventCall, joinEventCall, listMyEvents, type EventItem } from '../api/client';
+import { NotificationBanner } from '../components/NotificationBanner';
 
 interface HomePageProps {
   readonly initialInviteCode: string;
@@ -100,6 +101,7 @@ export function HomePage({ initialInviteCode, onOpenEvent }: HomePageProps) {
 
   return (
     <div className="page-stack">
+      <NotificationBanner />
       {error && <p className="feedback-err card">{error}</p>}
 
       <section className="card">
