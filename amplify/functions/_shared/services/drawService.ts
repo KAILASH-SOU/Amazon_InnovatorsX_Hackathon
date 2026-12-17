@@ -12,12 +12,15 @@ import { MAX_EVENT_PARTICIPANTS, eventIdInputSchema } from '../validation';
 import type {
   AssignmentRecord,
   Clock,
+  CommitmentStore,
   EventStore,
   ExclusionStore,
+  IdGenerator,
   MemberStore,
   RateLimiter,
 } from '../ports';
 import type { StructuredLogger } from '../logger';
+import { buildDrawCommitment } from './commitmentService';
 
 export type DrawEventResult =
   | {
@@ -25,6 +28,7 @@ export type DrawEventResult =
       readonly infeasible: false;
       readonly drawnCount: number;
       readonly mutualPairsAvoided: boolean;
+      readonly commitmentHash?: string;
     }
   | {
       readonly ok: false;
@@ -44,6 +48,8 @@ export class DrawService {
     private readonly clock: Clock,
     private readonly logger: StructuredLogger,
     private readonly maxParticipants: number = MAX_EVENT_PARTICIPANTS,
+    private readonly commitments?: CommitmentStore,
+    private readonly ids?: IdGenerator,
   ) {}
 
   async drawEvent(callerSub: string, rawInput: unknown): Promise<DrawEventResult> {
@@ -126,11 +132,21 @@ export class DrawService {
       }),
     );
 
+    const commitment =
+      this.commitments && this.ids
+        ? buildDrawCommitment(event.id, assignments, displayNameBySub, this.ids.newSalt(), nowIso)
+        : undefined;
+
     await this.events.commitInitialDraw({
       eventId: event.id,
       assignments,
+      commitmentHash: commitment?.commitmentHash,
       updatedAt: nowIso,
     });
+
+    if (commitment && this.commitments) {
+      await this.commitments.putCommitment(commitment);
+    }
 
     this.logger.info('event.drawn', {
       eventId: event.id,
@@ -143,6 +159,7 @@ export class DrawService {
       infeasible: false,
       drawnCount: assignments.length,
       mutualPairsAvoided: drawResult.value.mutualPairsAvoided,
+      commitmentHash: commitment?.commitmentHash,
     };
   }
 }
