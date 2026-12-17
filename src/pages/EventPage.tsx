@@ -7,6 +7,7 @@ import {
   drawEventCall,
   getEventById,
   getEventMembersCall,
+  leaveEventCall,
   listExclusionsCall,
   type DrawOutcomeView,
   type EventItem,
@@ -14,6 +15,7 @@ import {
   type MemberSummaryView,
 } from '../api/client';
 import { ExclusionEditor } from '../components/ExclusionEditor';
+import { NotificationBanner } from '../components/NotificationBanner';
 import { PrivateRevealCard } from '../components/PrivateRevealCard';
 import { WishlistEditor } from '../components/WishlistEditor';
 
@@ -31,6 +33,10 @@ export function EventPage({ eventId, userSub, onBack }: EventPageProps) {
   const [drawing, setDrawing] = useState(false);
   const [drawOutcome, setDrawOutcome] = useState<DrawOutcomeView | null>(null);
   const [copied, setCopied] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [deleteWishlistOnLeave, setDeleteWishlistOnLeave] = useState(true);
+  const [leaveSummary, setLeaveSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(async () => {
@@ -86,6 +92,34 @@ export function EventPage({ eventId, userSub, onBack }: EventPageProps) {
     }, 2000);
   }
 
+  async function handleLeaveEvent() {
+    setLeaving(true);
+    setError(null);
+    try {
+      const res = await leaveEventCall(eventId, deleteWishlistOnLeave);
+      if (!res?.ok) {
+        setError(res?.errorMessage ?? 'Could not leave event.');
+        return;
+      }
+      if (res.repaired) {
+        setLeaveSummary(
+          `You left the exchange. ${String(res.changedCount ?? 0)} assignments were privately repaired (${res.privacyLevel ?? 'BALANCED'} mode) with zero assignments revealed.`,
+        );
+      } else if (res.infeasible) {
+        setLeaveSummary(
+          res.explanation ?? 'You left the exchange. Remaining exclusions need organizer review.',
+        );
+      } else {
+        setLeaveSummary('You left the exchange and your data was removed.');
+      }
+      setConfirmLeave(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not leave event.');
+    } finally {
+      setLeaving(false);
+    }
+  }
+
   if (loading) {
     return (
       <section className="card">
@@ -114,6 +148,18 @@ export function EventPage({ eventId, userSub, onBack }: EventPageProps) {
         ← All Exchanges
       </button>
 
+      <NotificationBanner eventId={event.id} />
+
+      {leaveSummary && (
+        <section className="card">
+          <h2>Left Exchange</h2>
+          <p className="feedback-ok">{leaveSummary}</p>
+          <button type="button" className="primary-btn" onClick={onBack}>
+            Return to My Exchanges
+          </button>
+        </section>
+      )}
+
       <section className="card">
         <div className="section-header">
           <h1>{event.name}</h1>
@@ -124,7 +170,8 @@ export function EventPage({ eventId, userSub, onBack }: EventPageProps) {
           <strong>
             {event.budgetAmount} {event.currency}
           </strong>{' '}
-          • Exchange: <strong>{event.exchangeDate}</strong>
+          • Exchange: <strong>{event.exchangeDate}</strong> • Repair Privacy:{' '}
+          <strong>{event.defaultPrivacyLevel}</strong>
         </p>
 
         {event.status === 'OPEN' && (
@@ -226,6 +273,60 @@ export function EventPage({ eventId, userSub, onBack }: EventPageProps) {
       )}
 
       {error && <p className="feedback-err card">{error}</p>}
+
+      {!leaveSummary && (
+        <section className="card">
+          <h2>Leave Event &amp; Delete My Data</h2>
+          <p className="muted small">
+            Need to drop out? Your assignment will be privately repaired using{' '}
+            <strong>{event.defaultPrivacyLevel}</strong> mode without revealing who you drew.
+          </p>
+          {!confirmLeave ? (
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                setConfirmLeave(true);
+              }}
+            >
+              Leave Event
+            </button>
+          ) : (
+            <div className="form-grid">
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={deleteWishlistOnLeave}
+                  onChange={(e) => {
+                    setDeleteWishlistOnLeave(e.target.checked);
+                  }}
+                />
+                Also delete my wishlist and shipping note
+              </label>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="primary-btn"
+                  disabled={leaving}
+                  onClick={() => void handleLeaveEvent()}
+                >
+                  {leaving ? 'Leaving & Repairing...' : 'Confirm Leave Event'}
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  disabled={leaving}
+                  onClick={() => {
+                    setConfirmLeave(false);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
