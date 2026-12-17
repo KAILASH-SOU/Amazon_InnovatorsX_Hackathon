@@ -21,6 +21,8 @@ export const handler: Handler = async (event) => {
       runtime.ids,
       runtime.clock,
       runtime.logger,
+      undefined,
+      runtime.ports.rateLimiter,
     );
     const created = await service.createEvent(callerSub, event.arguments);
     return {
