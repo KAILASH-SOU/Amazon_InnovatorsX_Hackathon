@@ -105,7 +105,7 @@ export function HomePage({ initialInviteCode, onOpenEvent }: HomePageProps) {
       {error && <p className="feedback-err card">{error}</p>}
 
       <section className="card">
-        <h2>My Exchanges</h2>
+        <h1>My Exchanges</h1>
         {loading ? (
           <p className="muted">Loading your events...</p>
         ) : events.length === 0 ? (
