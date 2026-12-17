@@ -201,6 +201,7 @@ export class DynamoDataStore
   async commitRepair(params: {
     readonly eventId: string;
     readonly dropoutSub: string;
+    readonly nextMemberSubs: readonly string[];
     readonly nextAssignments: readonly AssignmentRecord[];
     readonly deleteDropoutWishlist: boolean;
     readonly notifications: readonly NotificationRecord[];
@@ -209,6 +210,17 @@ export class DynamoDataStore
     const transactItems: NonNullable<
       ConstructorParameters<typeof TransactWriteCommand>[0]['TransactItems']
     > = [
+      {
+        Update: {
+          TableName: this.tables.eventTable,
+          Key: { id: params.eventId },
+          UpdateExpression: 'SET memberSubs = :subs, updatedAt = :now',
+          ExpressionAttributeValues: {
+            ':subs': [...params.nextMemberSubs],
+            ':now': params.updatedAt,
+          },
+        },
+      },
       {
         Update: {
           TableName: this.tables.memberTable,
